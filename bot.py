@@ -37,8 +37,19 @@ log = logging.getLogger("alan")
 # Состояние
 # ---------------------------------------------------------------------------
 
-# Текущие тревоги (metric/svc:unit → уровень) для подавления дублей
+# Текущие тревоги (metric/svc:unit → уровень)
 _alert_state: dict[str, str] = {}
+# Время последней отправки тревоги по ключу
+_alert_last_sent: dict[str, float] = {}
+# Время подтверждения тревоги пользователем
+_alert_confirmed: dict[str, float] = {}
+
+# Таймауты повтора тревоги если не подтверждена (секунды)
+_CONFIRM_TIMEOUTS: dict[str, int] = {
+    "crit": 5 * 60,    # критические — повтор через 5 минут
+    "warn": 15 * 60,   # предупреждения — повтор через 15 минут
+    "down": 10 * 60,   # упавший сервис — повтор через 10 минут
+}
 
 
 @dataclass
@@ -53,6 +64,13 @@ _alert_history: deque[AlertRecord] = deque(maxlen=CONFIG.alert_history_size)
 
 # Кэш последнего снапшота процессов (обновляется при просмотре)
 _proc_cache: list[dict] = []
+
+
+def _confirm_markup(key: str) -> InlineKeyboardMarkup:
+    """Кнопка подтверждения тревоги."""
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton("✅ Принял, разбираюсь", callback_data=f"ack:{key}")
+    ]])
 
 
 # ---------------------------------------------------------------------------
@@ -474,6 +492,20 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if data == "noop":
         return
 
+    # --- Подтверждение тревоги ---
+    if data.startswith("ack:"):
+        key = data[4:]
+        _alert_confirmed[key] = time.time()
+        level = _alert_state.get(key, "")
+        icon = "🔴" if level == "crit" else ("🟡" if level == "warn" else "🟠")
+        label = key.replace("svc:", "сервис ").upper()
+        try:
+            await query.edit_message_reply_markup(reply_markup=None)
+        except Exception:  # noqa: BLE001
+            pass
+        await query.answer(f"Принято. Слежу за {label}.", show_alert=False)
+        return
+
     # --- Статус ---
     if data == "status":
         snap = monitor.take_snapshot()
@@ -696,11 +728,51 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 # Фоновый мониторинг
 # ---------------------------------------------------------------------------
 
+async def _send_alert(context, text: str, key: str, level: str) -> None:
+    """Отправить тревогу всем пользователям с кнопкой подтверждения."""
+    markup = _confirm_markup(key)
+    for uid in CONFIG.allowed_users:
+        try:
+            await context.bot.send_message(
+                uid, text, parse_mode=ParseMode.MARKDOWN, reply_markup=markup
+            )
+        except Exception as e:  # noqa: BLE001
+            log.warning("Не удалось отправить алерт %s: %s", uid, e)
+    _alert_last_sent[key] = time.time()
+
+
+async def _send_recovery(context, text: str) -> None:
+    """Отправить восстановление без кнопки подтверждения."""
+    for uid in CONFIG.allowed_users:
+        try:
+            await context.bot.send_message(
+                uid, text, parse_mode=ParseMode.MARKDOWN
+            )
+        except Exception as e:  # noqa: BLE001
+            log.warning("Не удалось отправить восстановление %s: %s", uid, e)
+
+
+def _needs_repeat(key: str, level: str) -> bool:
+    """True если тревога не подтверждена и таймаут истёк — надо повторить."""
+    now = time.time()
+    timeout = _CONFIRM_TIMEOUTS.get(level, 15 * 60)
+    last_sent = _alert_last_sent.get(key, 0)
+    # Не слать повтор чаще чем раз в timeout секунд
+    if now - last_sent < timeout:
+        return False
+    # Если подтверждена недавно (в пределах timeout) — не повторять
+    confirmed_at = _alert_confirmed.get(key, 0)
+    if confirmed_at > last_sent:
+        return False
+    return True
+
+
 async def monitor_job(context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Периодическая проверка метрик и сервисов, рассылка тревог."""
+    """Периодическая проверка метрик и сервисов, рассылка тревог с подтверждением."""
     th = CONFIG.thresholds
     snap = monitor.take_snapshot()
     name = CONFIG.user_name
+    now = time.time()
 
     checks: dict[str, tuple[float, float, float]] = {
         "cpu":  (snap.cpu,  th.cpu_warn,  th.cpu_crit),
@@ -713,7 +785,6 @@ async def monitor_job(context: ContextTypes.DEFAULT_TYPE) -> None:
     if snap.load1 > 0:
         checks["load"] = (snap.load1, th.load_warn, th.load_crit)
 
-    alerts: list[str] = []
     values = {
         "cpu": snap.cpu, "ram": snap.ram, "disk": snap.disk,
         "swap": snap.swap, "temp": snap.temp or 0, "load": snap.load1,
@@ -722,58 +793,65 @@ async def monitor_job(context: ContextTypes.DEFAULT_TYPE) -> None:
     for metric, (val, warn, crit) in checks.items():
         level = _level(val, warn, crit)
         prev = _alert_state.get(metric)
+
         if level and level != prev:
+            # Новая тревога или эскалация
             phrase = voice.alert(f"{metric}_{level}", name)
-            val_str = f"{val:.0f}"
-            alert_text = f"{phrase}\n`{metric.upper()}` = {val_str}"
-            alerts.append(alert_text)
+            alert_text = f"{phrase}\n`{metric.upper()}` = {val:.0f}"
             _alert_state[metric] = level
-            _alert_history.append(AlertRecord(
-                timestamp=time.time(), text=alert_text, level=level
-            ))
+            _alert_confirmed.pop(metric, None)
+            _alert_history.append(AlertRecord(timestamp=now, text=alert_text, level=level))
+            await _send_alert(context, alert_text, metric, level)
+
+        elif level and level == prev and _needs_repeat(metric, level):
+            # Тревога продолжается, не подтверждена — повторить
+            timeout_min = _CONFIRM_TIMEOUTS.get(level, 900) // 60
+            phrase = voice.alert(f"{metric}_{level}", name)
+            repeat_text = (
+                f"🔁 *Повтор тревоги* — не подтверждена {timeout_min} мин\n\n"
+                f"{phrase}\n`{metric.upper()}` = {val:.0f}"
+            )
+            _alert_history.append(AlertRecord(timestamp=now, text=repeat_text, level=level))
+            await _send_alert(context, repeat_text, metric, level)
+
         elif level is None and prev is not None:
+            # Восстановление
             rec_text = f"{voice.alert('recovered', name)}\n`{metric.upper()}` вернулся в норму."
-            alerts.append(rec_text)
             _alert_state.pop(metric, None)
-            _alert_history.append(AlertRecord(
-                timestamp=time.time(), text=rec_text, level="info"
-            ))
+            _alert_confirmed.pop(metric, None)
+            _alert_last_sent.pop(metric, None)
+            _alert_history.append(AlertRecord(timestamp=now, text=rec_text, level="info"))
+            await _send_recovery(context, rec_text)
 
     # Проверка сервисов
     for unit in CONFIG.watch_services:
         active = await services.service_active(unit)
         key = f"svc:{unit}"
         prev = _alert_state.get(key)
-        if not active and prev != "down":
-            text = (
-                f"{voice.alert('service_down', name)}\n"
-                f"Сервис `{unit}` упал!"
-            )
-            alerts.append(text)
-            _alert_state[key] = "down"
-            _alert_history.append(AlertRecord(
-                timestamp=time.time(), text=text, level="crit"
-            ))
-        elif active and prev == "down":
-            text = (
-                f"{voice.alert('recovered', name)}\n"
-                f"Сервис `{unit}` снова active."
-            )
-            alerts.append(text)
-            _alert_state.pop(key, None)
-            _alert_history.append(AlertRecord(
-                timestamp=time.time(), text=text, level="info"
-            ))
 
-    if alerts:
-        combined = "\n\n".join(alerts)
-        for uid in CONFIG.allowed_users:
-            try:
-                await context.bot.send_message(
-                    uid, combined, parse_mode=ParseMode.MARKDOWN
-                )
-            except Exception as e:  # noqa: BLE001
-                log.warning("Не удалось отправить алерт %s: %s", uid, e)
+        if not active and prev != "down":
+            text = f"{voice.alert('service_down', name)}\nСервис `{unit}` упал!"
+            _alert_state[key] = "down"
+            _alert_confirmed.pop(key, None)
+            _alert_history.append(AlertRecord(timestamp=now, text=text, level="crit"))
+            await _send_alert(context, text, key, "down")
+
+        elif not active and prev == "down" and _needs_repeat(key, "down"):
+            timeout_min = _CONFIRM_TIMEOUTS["down"] // 60
+            text = (
+                f"🔁 *Повтор* — сервис `{unit}` всё ещё не работает "
+                f"({timeout_min} мин без подтверждения)"
+            )
+            _alert_history.append(AlertRecord(timestamp=now, text=text, level="crit"))
+            await _send_alert(context, text, key, "down")
+
+        elif active and prev == "down":
+            text = f"{voice.alert('recovered', name)}\nСервис `{unit}` снова active."
+            _alert_state.pop(key, None)
+            _alert_confirmed.pop(key, None)
+            _alert_last_sent.pop(key, None)
+            _alert_history.append(AlertRecord(timestamp=now, text=text, level="info"))
+            await _send_recovery(context, text)
 
 
 # ---------------------------------------------------------------------------
