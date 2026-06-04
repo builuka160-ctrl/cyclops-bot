@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -347,6 +348,14 @@ async def monitor_job(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 def main() -> None:
     CONFIG.validate()
+
+    # Python 3.12+/3.14: asyncio.get_event_loop() больше не создаёт цикл сам.
+    # PTB вызывает его внутри run_polling — поэтому гарантируем наличие цикла.
+    try:
+        asyncio.get_event_loop()
+    except RuntimeError:
+        asyncio.set_event_loop(asyncio.new_event_loop())
+
     app = Application.builder().token(CONFIG.token).build()
 
     app.add_handler(CommandHandler("start", cmd_start))
