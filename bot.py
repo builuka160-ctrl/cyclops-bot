@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cyclops Bot — мониторинг и управление Arch Linux в стиле Циклопа (Subnautica).
+"""Alan Bot — мониторинг и управление Arch Linux.
 
 Запуск:  python bot.py
 Конфиг:  .env (см. .env.example)
@@ -85,7 +85,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return await deny(update)
     text = (
         f"{voice.say('welcome')}\n\n"
-        "Я — бортовой ИИ *Циклопа*. Слежу за состоянием корабля (твоего Arch Linux) "
+        "Я — *Алан*, твой системный ИИ. Слежу за состоянием Arch Linux "
         "и помогаю управлять системами с телефона.\n\n"
         "Выбери систему:"
     )
@@ -109,7 +109,7 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not authorized(update):
         return await deny(update)
     text = (
-        "*🧭 Командный мостик Циклопа*\n\n"
+        "*🧭 Панель управления Алана*\n\n"
         "/start — приветствие и меню\n"
         "/status — состояние систем\n"
         "/top — топ процессов\n"

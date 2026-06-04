@@ -1,104 +1,123 @@
-"""Голос Циклопа (Subnautica). Фразы для разных состояний системы.
+"""Голос Алана. Фразы для разных состояний системы.
 
-Каждое состояние имеет английскую фразу из игры + русскую расшифровку.
+Каждое состояние имеет английскую фразу + русскую расшифровку.
 """
 from __future__ import annotations
 
 import random
 
-# Каждая запись: (английская фраза из игры, русский перевод)
+# Каждая запись: (английская фраза, русский перевод)
 PHRASES: dict[str, list[tuple[str, str]]] = {
     # --- Приветствие / запуск ---
     "welcome": [
-        ("Welcome aboard, captain. All systems online.",
-         "Добро пожаловать на борт, капитан. Все системы активны."),
+        ("Alan online. All systems operational.",
+         "Алан в сети. Все системы работают."),
     ],
     "all_ok": [
-        ("All systems nominal. Ahead standard.",
-         "Все системы в норме. Нормальный ход."),
-        ("Engine powering up.", "Двигатель запущен."),
+        ("Diagnostics complete. All parameters nominal.",
+         "Диагностика завершена. Все параметры в норме."),
+        ("Running at full capacity.",
+         "Работаю на полной мощности."),
     ],
     "shutdown": [
-        ("Engine powering down.", "Двигатель остановлен."),
-        ("Rig for silent running.", "Тихий ход."),
+        ("Initiating shutdown sequence.",
+         "Запускаю последовательность отключения."),
+        ("Going dark. Standing by.",
+         "Перехожу в режим ожидания."),
     ],
 
-    # --- CPU / двигатель ---
+    # --- CPU ---
     "cpu_warn": [
-        ("Warning: Engine overheat.", "Внимание: перегрев двигателя!"),
+        ("Caution: processor load elevated.",
+         "Осторожно: нагрузка на процессор повышена."),
     ],
     "cpu_crit": [
-        ("Warning: Engine temp critical.", "Внимание: критическая температура двигателя!"),
-        ("Ahead flank. Emergency speed.", "Самый полный ход. Аварийная скорость."),
+        ("Alert: processor overload. Performance may degrade.",
+         "Тревога: перегрузка процессора. Возможно снижение производительности."),
+        ("CPU threshold exceeded. Throttling active.",
+         "Превышен порог CPU. Активировано ограничение частоты."),
     ],
 
-    # --- Температура железа ---
+    # --- Температура ---
     "temp_warn": [
-        ("Warning: Engine overheat.", "Внимание: перегрев двигателя!"),
+        ("Warning: thermal readings above normal.",
+         "Внимание: показания температурных датчиков выше нормы."),
     ],
     "temp_crit": [
-        ("Warning: Fire detected.", "Внимание: обнаружен пожар!"),
-        ("Fire neutralization system active.", "Активирована система пожаротушения."),
+        ("Critical: thermal threshold breached. Immediate action required.",
+         "Критично: превышен тепловой порог. Требуются срочные действия."),
+        ("Core temperature critical. Emergency cooling recommended.",
+         "Критическая температура ядра. Рекомендуется экстренное охлаждение."),
     ],
 
     # --- RAM ---
     "ram_warn": [
-        ("Warning: Some systems need attention.", "Требуется проверка некоторых систем."),
+        ("Warning: memory pressure increasing.",
+         "Внимание: нагрузка на память растёт."),
     ],
     "ram_crit": [
-        ("Emergency power only. Oxygen production offline.",
-         "Внимание: работает аварийный источник питания. Выработка кислорода отключена."),
+        ("Alert: memory resources depleted. System stability at risk.",
+         "Тревога: ресурсы памяти исчерпаны. Стабильность системы под угрозой."),
     ],
 
-    # --- Диск / корпус ---
+    # --- Диск ---
     "disk_warn": [
-        ("Warning: External hull damage detected.",
-         "Внимание: обнаружены внешние повреждения корпуса!"),
-        ("Hull integrity low.", "Внимание: корпус повреждён!"),
+        ("Warning: storage running low.",
+         "Внимание: место на диске заканчивается."),
+        ("Disk space below safe threshold.",
+         "Объём диска ниже безопасного порога."),
     ],
     "disk_crit": [
-        ("Hull integrity critical.", "Внимание: критические повреждения!"),
-        ("Emergency. Hull failure imminent. Abandon ship!",
-         "Внимание: неизбежно разрушение корпуса! Покиньте судно!"),
+        ("Alert: storage critically low. Data loss possible.",
+         "Тревога: критически мало места на диске. Возможна потеря данных."),
+        ("Storage failure imminent. Recommend immediate cleanup.",
+         "Хранилище на грани отказа. Рекомендую немедленную очистку."),
     ],
 
-    # --- Сервисы упали / угроза ---
+    # --- Сервисы упали ---
     "service_down": [
-        ("Warning: Creature attack.", "Внимание: нападение существа!"),
-        ("Warning: Some systems need attention.", "Требуется проверка некоторых систем."),
+        ("Warning: subsystem failure detected.",
+         "Внимание: обнаружен отказ подсистемы."),
+        ("Service anomaly registered. Intervention required.",
+         "Зафиксирована аномалия сервиса. Требуется вмешательство."),
     ],
     "recovered": [
-        ("Fire extinguished. Air scrubbers initiated.",
-         "Пожар потушен. Запущены газоочистители."),
-        ("All systems online.", "Все системы активны."),
+        ("Anomaly resolved. Systems back online.",
+         "Аномалия устранена. Системы возвращены в сеть."),
+        ("All clear. Resuming normal operations.",
+         "Угроза миновала. Возобновляется штатная работа."),
     ],
 
     # --- Действия с сервисами ---
     "engine_up": [
-        ("Engine powering up.", "Двигатель запущен."),
-        ("Ahead standard.", "Нормальный ход."),
+        ("Service online. Ready.",
+         "Сервис запущен. Готов к работе."),
+        ("Subsystem activated.",
+         "Подсистема активирована."),
     ],
     "engine_down": [
-        ("Engine powering down.", "Двигатель остановлен."),
+        ("Service offline. Standing by.",
+         "Сервис остановлен. Режим ожидания."),
     ],
     "restart": [
-        ("Rig for silent running... and ahead standard.",
-         "Тихий ход... и снова нормальный ход."),
+        ("Restarting service. Stand by.",
+         "Перезапускаю сервис. Ожидайте."),
     ],
     "decoy": [
-        ("Deploying decoy.", "Применение приманки."),
+        ("Deploying countermeasure.",
+         "Применяю контрмеру."),
     ],
 
     # --- Прочее ---
     "denied": [
-        ("Warning: Unauthorized access. Abandon ship!",
-         "Внимание: несанкционированный доступ! Покиньте судно!"),
+        ("Unauthorized. Access denied.",
+         "Неавторизованный запрос. Доступ запрещён."),
     ],
 }
 
 
 def say(key: str) -> str:
-    """Вернуть отформатированную фразу Циклопа для заданного состояния."""
+    """Вернуть отформатированную фразу Алана для заданного состояния."""
     options = PHRASES.get(key)
     if not options:
         return ""

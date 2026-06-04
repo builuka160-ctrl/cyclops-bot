@@ -1,10 +1,9 @@
-# 🛸 Cyclops Bot
+# 🤖 Alan Bot
 
 Telegram-бот для **Arch Linux**, который следит за состоянием системы и позволяет
-управлять ею с телефона. Озвучивает события фразами бортового ИИ **Циклопа** из
-*Subnautica*.
+управлять ею с телефона. Системный ИИ **Алан** озвучивает события стилизованными фразами.
 
-> *«Welcome aboard, captain. All systems online.»*
+> *«Alan online. All systems operational.»*
 
 ## Возможности
 
@@ -25,18 +24,18 @@ Telegram-бот для **Arch Linux**, который следит за сост
 - Внешние команды запускаются без `shell=True`, имена юнитов/контейнеров валидируются
 - Для start/stop/restart сервисов используется ограниченный `sudo` (см. `sudoers.example`)
 
-## Фразы Циклопа → события
+## Фразы Алана → события
 
 | Событие | Фраза |
 |---|---|
-| Запуск бота | *Welcome aboard, captain. All systems online.* |
-| CPU перегрет | *Warning: Engine overheat.* / *Engine temp critical.* |
-| Высокая температура | *Warning: Fire detected.* |
-| Мало RAM | *Emergency power only. Oxygen production offline.* |
-| Диск заполнен | *Hull integrity low / critical. Abandon ship!* |
-| Сервис упал | *Warning: Creature attack.* |
-| Восстановление | *Fire extinguished. Air scrubbers initiated.* |
-| Старт/стоп сервиса | *Engine powering up / down.* |
+| Запуск бота | *Alan online. All systems operational.* |
+| CPU перегрет | *Caution: processor load elevated.* / *Alert: processor overload.* |
+| Высокая температура | *Warning: thermal readings above normal.* / *Core temperature critical.* |
+| Мало RAM | *Alert: memory resources depleted. System stability at risk.* |
+| Диск заполнен | *Warning: storage running low.* / *Alert: storage critically low.* |
+| Сервис упал | *Warning: subsystem failure detected.* |
+| Восстановление | *Anomaly resolved. Systems back online.* |
+| Старт/стоп сервиса | *Service online. Ready.* / *Service offline. Standing by.* |
 
 ## Установка (на Arch Linux)
 
@@ -105,7 +104,7 @@ journalctl -u cyclops-bot -f   # логи
 | `bot.py` | Точка входа, хэндлеры, кнопки, фоновый мониторинг |
 | `monitor.py` | Сбор метрик (psutil), порты, форматирование |
 | `services.py` | systemd / docker / запуск команд |
-| `voice.py` | Фразы Циклопа по состояниям |
+| `voice.py` | Фразы Алана по состояниям |
 | `config.py` | Чтение `.env` |
 | `cyclops-bot.service` | systemd-юнит для автозапуска |
 | `sudoers.example` | Пример ограниченного sudo |
