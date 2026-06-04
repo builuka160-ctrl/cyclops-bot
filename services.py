@@ -235,12 +235,12 @@ async def pacman_check_updates() -> str:
             return f"📦 Доступно обновлений: *{count}*\n\n```\n{preview}\n```"
         return f"⚠️ checkupdates вернул код {code}:\n{out[:500]}"
     elif shutil.which("pacman"):
-        # pacman -Qu требует sudo или работы в пространстве без блокировок
-        code, out = await _run("pacman", "-Qu", "--noconfirm", timeout=30.0)
-        if code == 0 and out:
-            count = len(out.splitlines())
+        code, out = await _run("pacman", "-Qu", timeout=30.0)
+        if out.strip():
+            count = len(out.strip().splitlines())
             return f"📦 Доступно обновлений: *{count}*\n\n```\n{out[:2000]}\n```"
-        if code == 0 and not out:
+        # код 0 или 1 без вывода = обновлений нет
+        if not out.strip():
             return "✅ Система актуальна. Обновлений нет."
         return f"⚠️ Не удалось проверить обновления (код {code}):\n{out[:300]}"
     return "❌ `pacman` не найден. Это не Arch Linux?"
