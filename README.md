@@ -1,48 +1,71 @@
 # 🤖 Alan Bot
 
-Telegram-бот для **Arch Linux**, который следит за состоянием системы и позволяет
-управлять ею с телефона. Системный ИИ **Алан** озвучивает события стилизованными фразами.
+Telegram-бот для **Arch Linux**. Системный ИИ **Алан** следит за состоянием
+машины и управляет ею с телефона. Обращается к владельцу по имени.
+Все фразы — на русском.
 
-> *«Alan online. All systems operational.»*
+> _«Алан в сети. Все системы работают.»_
+
+---
 
 ## Возможности
 
-**Мониторинг (с автотревогами):**
-- CPU, RAM, Swap, диск `/`, температура железа, load average, сеть, аптайм
-- Фоновая проверка по таймеру — при превышении порогов бот сам пишет тревогу
-- Возврат в норму тоже озвучивается («Fire extinguished…»)
+### Мониторинг (с автотревогами)
+- **CPU** — общая загрузка + по каждому ядру + частота
+- **RAM** — занято / доступно / кэш / буферы
+- **Swap** — использование swap с тревогами
+- **Диски** — все разделы с прогресс-барами
+- **Температура** — все датчики lm_sensors
+- **Load average** — тревоги при перегрузке
+- **Сеть** — трафик по каждому интерфейсу
+- **GPU** — загрузка, температура, VRAM (через nvidia-smi)
+- **Батарея** — заряд и статус (для ноутбуков)
 
-**Управление с телефона (кнопки в чате):**
-- 🛠 **systemd**: start / stop / restart / status наблюдаемых сервисов
-- 🐳 **Docker**: список контейнеров + start / stop / restart
-- 🌐 **Локалхосты**: проверка доступности заданных портов на `127.0.0.1`
-- 🔌 **Порты**: список всех слушающих TCP-портов с именами процессов
-- 🔥 Топ процессов по CPU
+Фоновая проверка по таймеру — при превышении порогов Алан сам пишет тревогу
+с обращением по имени. Восстановление тоже отслеживается.
 
-**Безопасность:**
-- Доступ только для ID из `ALLOWED_USERS` (всем остальным — «Unauthorized access. Abandon ship!»)
-- Внешние команды запускаются без `shell=True`, имена юнитов/контейнеров валидируются
-- Для start/stop/restart сервисов используется ограниченный `sudo` (см. `sudoers.example`)
+### Управление (кнопки в чате)
+- 🛠 **systemd** — start / stop / restart / status / логи наблюдаемых сервисов
+- 🐳 **Docker** — список контейнеров, start / stop / restart / логи
+- 🔌 **Порты** — проверка локалхостов + список всех слушающих TCP
+- 🌍 **Пинг** — пинг произвольных хостов из списка или по команде
+- 📦 **Обновления** — проверка через `checkupdates` / `pacman -Qu`
+- 📜 **Журнал** — journalctl по любому сервису или системный
+- 👥 **Пользователи** — кто залогинен в системе
+- 💀 **Kill** — завершить процесс (с подтверждением, через список /proc)
+- ⚡ **История тревог** — последние N событий с временными метками
+- 🔄 **Перезагрузка / Выключение** (опционально, двойное подтверждение)
 
-## Фразы Алана → события
+### Безопасность
+- Доступ только для ID из `ALLOWED_USERS`
+- Внешние команды без `shell=True`
+- Имена юнитов/контейнеров/хостов валидируются regex
+- `sudo` только для start/stop/restart/reboot (см. `sudoers.example`)
 
-| Событие | Фраза |
+---
+
+## Тревоги Алана
+
+| Событие | Пример фразы |
 |---|---|
-| Запуск бота | *Alan online. All systems operational.* |
-| CPU перегрет | *Caution: processor load elevated.* / *Alert: processor overload.* |
-| Высокая температура | *Warning: thermal readings above normal.* / *Core temperature critical.* |
-| Мало RAM | *Alert: memory resources depleted. System stability at risk.* |
-| Диск заполнен | *Warning: storage running low.* / *Alert: storage critically low.* |
-| Сервис упал | *Warning: subsystem failure detected.* |
-| Восстановление | *Anomaly resolved. Systems back online.* |
-| Старт/стоп сервиса | *Service online. Ready.* / *Service offline. Standing by.* |
+| Запуск | _Алан в сети. Все системы работают._ |
+| CPU warn/crit | _Осторожно: нагрузка на процессор повышена._ |
+| Температура | _Критично: превышен тепловой порог._ |
+| RAM | _Тревога: ресурсы памяти критически исчерпаны._ |
+| Swap | _Swap критически заполнен._ |
+| Диск | _Тревога: диск критически заполнен._ |
+| Load avg | _Обнаружена перегрузка системы._ |
+| Сервис упал | _Критический процесс остановлен._ |
+| Восстановление | _Аномалия устранена. Системы возвращены в рабочий режим._ |
 
-## Установка (на Arch Linux)
+---
+
+## Установка (Arch Linux)
 
 ```bash
-# 1. Положить проект (пример в /opt)
-sudo mkdir -p /opt/cyclops-bot && sudo chown $USER /opt/cyclops-bot
-cp -r ./* /opt/cyclops-bot/ && cd /opt/cyclops-bot
+# 1. Положить проект
+sudo mkdir -p /opt/alan-bot && sudo chown $USER /opt/alan-bot
+cp -r ./* /opt/alan-bot/ && cd /opt/alan-bot
 
 # 2. venv + зависимости
 python -m venv venv
@@ -51,63 +74,83 @@ pip install -r requirements.txt
 
 # 3. Конфиг
 cp .env.example .env
-nano .env   # вписать BOT_TOKEN, ALLOWED_USERS, WATCH_SERVICES, WATCH_PORTS
+nano .env   # вписать BOT_TOKEN, ALLOWED_USERS, USER_NAME, WATCH_SERVICES…
 
 # 4. Запуск
 python bot.py
 ```
 
-### Получить нужные данные
-- **BOT_TOKEN** — создай бота у [@BotFather](https://t.me/BotFather)
-- **ALLOWED_USERS** — узнай свой Telegram ID у [@userinfobot](https://t.me/userinfobot)
-
 ### Температуры (Arch)
-Для датчиков температуры поставь `lm_sensors`:
 ```bash
 sudo pacman -S lm_sensors
 sudo sensors-detect
 ```
 
-## Управление сервисами через sudo
-Чтобы кнопки start/stop/restart работали без пароля (но безопасно):
+### Проверка обновлений
 ```bash
-sudo visudo -f /etc/sudoers.d/cyclops-bot
-# вставить и отредактировать содержимое sudoers.example
+sudo pacman -S pacman-contrib   # для checkupdates
 ```
-Если sudo не настроен — кнопки `status`/`is-active` всё равно работают без прав.
 
-## Автозапуск через systemd
+### Управление сервисами через sudo
 ```bash
-# Отредактируй пути/User в cyclops-bot.service, затем:
-sudo cp cyclops-bot.service /etc/systemd/system/cyclops-bot.service
+sudo visudo -f /etc/sudoers.d/alan-bot
+# вставить содержимое sudoers.example
+```
+
+### Автозапуск через systemd
+```bash
+sudo cp cyclops-bot.service /etc/systemd/system/alan-bot.service
+# отредактировать User= и пути
 sudo systemctl daemon-reload
-sudo systemctl enable --now cyclops-bot
-journalctl -u cyclops-bot -f   # логи
+sudo systemctl enable --now alan-bot
+journalctl -u alan-bot -f
 ```
 
-## Команды бота
+---
+
+## Команды
+
 ```
-/start     приветствие и меню
-/status    состояние систем
-/top       топ процессов по CPU
-/services  наблюдаемые systemd-сервисы
-/docker    docker-контейнеры
-/ports     проверка локалхостов (WATCH_PORTS)
-/listen    все слушающие TCP-порты
-/menu      главное меню
-/help      справка
+/start      приветствие (с учётом времени суток) и меню
+/status     общий статус системы
+/cpu        детально по ядрам, частота, load avg
+/mem        RAM и swap подробно
+/disk       все диски и разделы
+/net        сетевые интерфейсы
+/gpu        GPU (nvidia-smi)
+/battery    батарея
+/temps      температурные датчики
+/top /proc  процессы с пагинацией и кнопками kill
+/listen     слушающие TCP-порты
+/services   управление systemd-сервисами
+/docker     Docker контейнеры
+/ports      проверка локалхостов
+/logs       системный журнал / journalctl
+/updates    проверка обновлений pacman
+/ping [host] пинг (из списка или произвольный)
+/who        кто залогинен в системе
+/history    история тревог
+/menu       главное меню
+/help       справка
+/reboot     перезагрузка (если разрешено в .env)
+/shutdown   выключение (если разрешено в .env)
 ```
+
+---
 
 ## Файлы проекта
+
 | Файл | Назначение |
 |---|---|
-| `bot.py` | Точка входа, хэндлеры, кнопки, фоновый мониторинг |
-| `monitor.py` | Сбор метрик (psutil), порты, форматирование |
-| `services.py` | systemd / docker / запуск команд |
-| `voice.py` | Фразы Алана по состояниям |
-| `config.py` | Чтение `.env` |
+| `bot.py` | Точка входа: хэндлеры, кнопки, фоновый мониторинг, история тревог |
+| `monitor.py` | Сбор метрик: CPU/RAM/диск/сеть/GPU/батарея/температуры |
+| `services.py` | systemd / Docker / процессы / ping / pacman / journalctl |
+| `voice.py` | Фразы Алана (русские) с персонализацией по имени и времени суток |
+| `keyboards.py` | Все InlineKeyboardMarkup в одном месте |
+| `config.py` | Чтение .env, датаклассы Config и Thresholds |
 | `cyclops-bot.service` | systemd-юнит для автозапуска |
 | `sudoers.example` | Пример ограниченного sudo |
 
 ---
-*Rig for silent running.* 🌊
+
+_Всё под контролем._
