@@ -1,0 +1,14 @@
+# Чтобы бот мог start/stop/restart сервисов без пароля — но ТОЛЬКО разрешённые.
+# Отредактируй через:  sudo visudo -f /etc/sudoers.d/cyclops-bot
+#
+# Замени `youruser` на пользователя, под которым работает бот,
+# и перечисли только те юниты, которыми реально хочешь управлять.
+
+youruser ALL=(root) NOPASSWD: /usr/bin/systemctl start nginx, \
+                              /usr/bin/systemctl stop nginx, \
+                              /usr/bin/systemctl restart nginx, \
+                              /usr/bin/systemctl start docker, \
+                              /usr/bin/systemctl stop docker, \
+                              /usr/bin/systemctl restart docker
+
+# Совет: чем уже список, тем безопаснее. Никогда не давай NOPASSWD на всё systemctl.

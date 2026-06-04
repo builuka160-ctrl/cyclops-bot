@@ -1,0 +1,20 @@
+[Unit]
+Description=Cyclops Bot — мониторинг Arch Linux в стиле Subnautica
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Замени User и пути на свои
+User=%i
+WorkingDirectory=/opt/cyclops-bot
+ExecStart=/opt/cyclops-bot/venv/bin/python /opt/cyclops-bot/bot.py
+EnvironmentFile=/opt/cyclops-bot/.env
+Restart=on-failure
+RestartSec=5
+# Лёгкая изоляция (по желанию)
+NoNewPrivileges=false
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
